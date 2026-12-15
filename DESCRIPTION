@@ -1,0 +1,12 @@
+Package: spatialmesh
+Type: Package
+Title: Ordinary Kriging with Spatial Holdout Diagnostics
+Version: 0.1.0
+Authors@R: person("Vishal", "Ranaut", role = c("aut", "cre"),
+    email = "49563231+vishalranaut@users.noreply.github.com")
+Description: Interpolate sensor fields with an exponential variogram, prediction variances and blocked validation.
+    Nearby sites are consolidated before fitting to reduce ill conditioning. Predictions target a latent field with unknown constant mean and independent measurement noise.
+License: Apache License (== 2.0)
+Encoding: UTF-8
+Depends: R (>= 4.2.0)
+Imports: stats

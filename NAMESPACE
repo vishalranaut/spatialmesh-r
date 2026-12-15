@@ -1,0 +1,4 @@
+import(stats)
+export(fit_field)
+export(krige_field)
+export(spatial_cv)

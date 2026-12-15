@@ -1,0 +1,10 @@
+*.Rcheck/
+*.tar.gz
+.Rhistory
+.RData
+.Rproj.user/
+.Ruserdata
+.Rlib/
+.Renviron
+.env
+*.Rproj

@@ -1,0 +1,9 @@
+^\.github$
+^\.gitignore$
+^docs$
+^benchmarks$
+^examples$
+^README\.md$
+^LICENSE$
+^verify\.sh$
+^\.gitattributes$
