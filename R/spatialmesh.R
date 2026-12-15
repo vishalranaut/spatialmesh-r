@@ -18,28 +18,63 @@
        count = count, group = group)
 }
 
+# For a fixed range the normalized sill and nugget solve a two-variable
+# bounded least-squares problem. Check each edge as well as the interior.
+.fit_components <- function(x, z, w) {
+  sill <- c(1e-7, 50)
+  nugget <- c(1e-8, 10)
+  xm <- weighted.mean(x, w)
+  zm <- weighted.mean(z, w)
+  clamp <- function(v, bounds) pmin(bounds[2], pmax(bounds[1], v))
+  slopes <- vapply(nugget, function(b) sum(w * x * (z - b)) / sum(w * x^2), 0)
+  a <- c(sill, clamp(slopes, sill))
+  b <- c(clamp(zm - sill * xm, nugget), nugget)
+  spread <- sum(w * (x - xm)^2)
+  if (spread > 0) {
+    slope <- sum(w * (x - xm) * (z - zm)) / spread
+    intercept <- zm - slope * xm
+    if (slope >= sill[1] && slope <= sill[2] &&
+        intercept >= nugget[1] && intercept <= nugget[2]) {
+      a <- c(a, slope)
+      b <- c(b, intercept)
+    }
+  }
+  loss <- vapply(seq_along(a), function(i) sum(w * (a[i] * x + b[i] - z)^2), 0)
+  i <- which.min(loss)
+  list(sill = a[i], nugget = b[i], loss = loss[i])
+}
+
 .fit_variogram <- function(distance, y) {
   d <- distance[upper.tri(distance)]
+  scale <- var(y)
+  if (length(y) < 4 || !is.finite(scale) || scale <= 0 || any(!is.finite(d) | d <= 0))
+    stop("need four distinct sites and variable readings")
   gamma <- outer(y, y, "-")^2 / 2
   gamma <- gamma[upper.tri(gamma)]
-  if (length(y) < 4 || var(y) == 0) stop("need four distinct sites and variable readings")
   bins <- unique(quantile(d, seq(0, 1, length.out = 11)))
   if (length(bins) < 4) stop("insufficient distance classes")
   group <- cut(d, bins, include.lowest = TRUE)
   h <- as.numeric(tapply(d, group, mean))
   emp <- as.numeric(tapply(gamma, group, mean))
   size <- as.numeric(table(group))
-  objective <- function(logpar) {
-    b <- exp(logpar)
-    err <- b[3] - b[1] * expm1(-h / b[2]) - emp
-    sum(size[size > 0] * err[size > 0]^2) / var(y)^2
+  used <- size > 0
+  z <- emp[used] / scale
+  w <- size[used]
+  profile_at <- function(log_range) {
+    x <- -expm1(-h[used] / exp(log_range))
+    .fit_components(x, z, w)
   }
-  start <- c(var(y), median(d), .1 * var(y))
-  opt <- optim(log(start), objective, method = "L-BFGS-B",
-               lower = log(c(var(y) * 1e-7, min(d) / 20, var(y) * 1e-8)),
-               upper = log(c(var(y) * 50, max(d) * 20, var(y) * 10)))
-  if (opt$convergence != 0) stop("variogram fit did not converge")
-  list(parameters = exp(opt$par), bins = data.frame(distance = h, semivariance = emp, count = size))
+  objective <- function(t) profile_at(t)$loss
+  grid <- seq(log(min(d) / 20), log(max(d) * 20), length.out = 49)
+  losses <- vapply(grid, objective, 0)
+  i <- which.min(losses)
+  bounds <- grid[c(max(1, i - 1), min(length(grid), i + 1))]
+  opt <- optimize(objective, bounds, tol = 1e-8)
+  # Retain grid endpoints when the best fit is on a boundary.
+  best <- if (opt$objective < losses[i]) opt$minimum else grid[i]
+  fit <- profile_at(best)
+  parameters <- c(fit$sill * scale, exp(best), fit$nugget * scale)
+  list(parameters = parameters, bins = data.frame(distance = h, semivariance = emp, count = size))
 }
 
 fit_field <- function(coords, values, tolerance = 1e-8, parameters = NULL) {

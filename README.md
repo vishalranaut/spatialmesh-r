@@ -46,6 +46,8 @@ See [implementation notes](docs/design.md) for assumptions, costs and limitation
 
 Compare weights to an independent augmented linear system. Verify predictions at noiseless sites, the variance of a symmetric two-site case and rejection of near-duplicates split across folds. See [property tests](tests/properties.R).
 
+The [variogram tests](tests/variogram.R) repeat blocked validation on 80 and 180 sites, compare the fit to a reference curve, and check that changing the units of the readings preserves the range.
+
 ## Reproduce the checks
 
 ```sh
